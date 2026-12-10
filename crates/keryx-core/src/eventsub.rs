@@ -451,6 +451,138 @@ impl EventSub {
     }
 }
 
+// ---------------------------------------------------------------------------
+// test helpers
+// ---------------------------------------------------------------------------
+
+/// Synthetic event for the `/test/<kind>` debug endpoint (argus test button).
+pub fn fake_event(kind: &str) -> Option<AlertEvent> {
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    Some(match kind {
+        "follow" => AlertEvent::Follow {
+            user: "test_fan".into(),
+            display_name: "TestFan".into(),
+            ts,
+        },
+        "sub" => AlertEvent::Sub {
+            user: "test_fan".into(),
+            display_name: "TestFan".into(),
+            tier: 1000,
+            is_gift: false,
+            ts,
+        },
+        "raid" => AlertEvent::Raid {
+            from_user: "test_raider".into(),
+            display_name: "TestRaider".into(),
+            viewers: 42,
+            ts,
+        },
+        "cheer" => AlertEvent::Cheer {
+            user: "test_cheerer".into(),
+            display_name: "TestCheerer".into(),
+            bits: 500,
+            is_anonymous: false,
+            message: "keryx!".into(),
+            ts,
+        },
+        "redeem" => AlertEvent::Redeem {
+            user: "test_redeemer".into(),
+            display_name: "TestRedeemer".into(),
+            reward: "Test reward".into(),
+            prompt: String::new(),
+            ts,
+        },
+        "ban" => AlertEvent::Ban {
+            user: "test_troll".into(),
+            display_name: "TestTroll".into(),
+            moderator: "mod".into(),
+            reason: "test alert".into(),
+            is_permanent: false,
+            ends_at: None,
+            ts,
+        },
+        "unban" => AlertEvent::Unban {
+            user: "test_troll".into(),
+            display_name: "TestTroll".into(),
+            moderator: "mod".into(),
+            ts,
+        },
+        "prediction" => AlertEvent::Prediction {
+            phase: "locked".into(),
+            title: "Will this work?".into(),
+            winning_outcome_id: None,
+            outcomes: vec![
+                Outcome {
+                    id: "1".into(),
+                    title: "Yes".into(),
+                    color: "BLUE".into(),
+                    users: 10,
+                    channel_points: 100,
+                },
+                Outcome {
+                    id: "2".into(),
+                    title: "No".into(),
+                    color: "PINK".into(),
+                    users: 2,
+                    channel_points: 50,
+                },
+            ],
+            ts,
+        },
+        _ => return None,
+    })
+}
+
+/// Fills {user}/{count}/{title}/{message}/{reward} placeholders in a text template.
+pub fn render_text(template: &str, ev: &AlertEvent) -> String {
+    let (user, count, title, message, reward): (&str, Option<u64>, Option<&str>, Option<&str>, Option<&str>) = match ev {
+        AlertEvent::Follow { display_name, .. } => (display_name, None, None, None, None),
+        AlertEvent::Sub { display_name, .. } => (display_name, None, None, None, None),
+        AlertEvent::Raid { display_name, viewers, .. } => (
+            display_name,
+            Some(*viewers),
+            None,
+            None,
+            None,
+        ),
+        AlertEvent::Cheer { display_name, bits, .. } => (
+            display_name,
+            Some(*bits),
+            None,
+            None,
+            None,
+        ),
+        AlertEvent::Trigger { display_name, message, .. } => (
+            display_name,
+            None,
+            None,
+            Some(message.as_str()),
+            None,
+        ),
+        AlertEvent::Redeem { display_name, reward, .. } => (
+            display_name,
+            None,
+            None,
+            None,
+            Some(reward.as_str()),
+        ),
+        AlertEvent::Ban { display_name, .. } => (display_name, None, None, None, None),
+        AlertEvent::Unban { display_name, .. } => (display_name, None, None, None, None),
+        AlertEvent::Prediction { title, .. } => ("", None, Some(title.as_str()), None, None),
+        AlertEvent::Chat { .. } => ("", None, None, None, None),
+    };
+
+    template
+        .replace("{user}", user)
+        .replace("{count}", &count.map(|c| c.to_string()).unwrap_or_default())
+        .replace("{title}", title.unwrap_or_default())
+        .replace("{message}", message.unwrap_or_default())
+        .replace("{reward}", reward.unwrap_or_default())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

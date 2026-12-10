@@ -52,5 +52,5 @@ Plan (needs Ctrl ack, contract change):
    copying a default only when the target file is missing (never overwrite user files). Extends C5.
 3. Contract: update the Asset phase sound-pack line (CONTRACT.md:129) and the ownership table.
 ## Phase 2: fleet parity (2026-12-10)
-| A7 | design keryx identity: HUE value + 24x24 stroke glyph path (herald theme, match GLYPH style), ping values to Ctrl | todo |
-| A8 | kill leftover keryx_test_server.py process (it false-matches argus "running"); test server no longer needed, binary serves the overlay | todo |
+| A7 | design keryx identity: HUE value + 24x24 stroke glyph path (herald theme, match GLYPH style), ping values to Ctrl | done (HUE 8, herald horn glyph, pinged Ctrl 2026-12-10) |
+| A8 | kill leftover keryx_test_server.py process (it false-matches argus "running"); test server no longer needed, binary serves the overlay | done (killed 2026-12-10) |

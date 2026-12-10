@@ -7,6 +7,7 @@
 //! - `GET /media/*`   — custom/default animation media
 //! - `WS  /ws`        — WebSocket endpoint for OBS Browser Sources
 //! - `GET /health`    — health check
+//! - `POST /test/{kind}` — fire a fake alert (debug, called from argus)
 //!
 //! No server-side queue: the overlay queues alerts client-side (A3 task).
 //! WsManager only broadcasts and tracks connection count.
@@ -18,10 +19,13 @@ use std::sync::Arc;
 use axum::extract::ws::WebSocket;
 use axum::extract::{Path as AxumPath, State, WebSocketUpgrade};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
+
+use crate::config::KeryxConfig;
+use crate::eventsub;
 
 /// The overlay page source (embedded at compile time).
 pub const INDEX_HTML: &str = include_str!("../../../overlay/index.html");
@@ -175,10 +179,13 @@ async fn handle_ws(socket: WebSocket, manager: Arc<WsManager>) {
 /// Builds the overlay router.
 pub fn router(
     manager: Arc<WsManager>,
+    cfg: Arc<KeryxConfig>,
     sounds_dir: PathBuf,
     media_dir: PathBuf,
     position: String,
 ) -> Router {
+    let test_manager = manager.clone();
+    let test_cfg = cfg.clone();
     Router::new()
         .route(
             "/overlay",
@@ -223,7 +230,46 @@ pub fn router(
             }),
         )
         .route("/ws", get(ws_handler))
+        .route(
+            "/test/{kind}",
+            post(move |AxumPath(kind): AxumPath<String>| {
+                let manager = test_manager.clone();
+                let cfg = test_cfg.clone();
+                async move { test_alert(&kind, &manager, &cfg).await }
+            }),
+        )
         .with_state(manager)
+}
+
+/// Broadcasts a synthetic alert for the given kind (debug endpoint, CORS-open
+/// so the argus webview can call it).
+async fn test_alert(
+    kind: &str,
+    manager: &Arc<WsManager>,
+    cfg: &KeryxConfig,
+) -> Response {
+    use axum::http::header;
+    let cors = (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+    let Some(ev) = eventsub::fake_event(kind) else {
+        return (axum::http::StatusCode::NOT_FOUND, [cors]).into_response();
+    };
+    let tier = match &ev {
+        eventsub::AlertEvent::Sub { tier, .. } => Some(*tier),
+        _ => None,
+    };
+    let mut payload = match serde_json::to_value(&ev) {
+        Ok(v) => v,
+        Err(_) => return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    };
+    if let Some(sound) = cfg.sound_for(kind, tier) {
+        payload["sound"] = serde_json::json!(sound);
+    }
+    payload["text"] = serde_json::json!(eventsub::render_text(cfg.text_for(kind), &ev));
+    if let Some(media) = cfg.media_for(kind) {
+        payload["media"] = serde_json::json!(media);
+    }
+    manager.broadcast(&payload).await;
+    (axum::http::StatusCode::NO_CONTENT, [cors]).into_response()
 }
 
 /// Serves a file from `dir`, rejecting path traversal.

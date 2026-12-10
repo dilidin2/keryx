@@ -14,7 +14,7 @@ async fn main() {
     tracing::info!("keryx v{}", env!("CARGO_PKG_VERSION"));
 
     let paths = paths::KeryxPaths::init();
-    let cfg = config::KeryxConfig::load(&paths.config_file());
+    let cfg = Arc::new(config::KeryxConfig::load(&paths.config_file()));
     seed_readmes(&paths);
     keryx_core::assets::seed_sounds(&paths.sounds_dir());
 
@@ -41,6 +41,7 @@ async fn main() {
     let manager = Arc::new(overlay::WsManager::new());
     let app = overlay::router(
         manager.clone(),
+        cfg.clone(),
         paths.sounds_dir(),
         paths.media_dir(),
         cfg.position.clone(),
@@ -260,7 +261,7 @@ async fn handle_notification(
     if let Some(sound) = sound {
         payload["sound"] = serde_json::json!(sound);
     }
-    payload["text"] = serde_json::json!(render_text(
+    payload["text"] = serde_json::json!(eventsub::render_text(
         cfg.text_for(&key),
         &ev,
     ));
@@ -269,53 +270,6 @@ async fn handle_notification(
     }
 
     manager.broadcast(&payload).await;
-}
-
-/// Fills {user}/{count}/{title}/{message} placeholders in a text template.
-fn render_text(template: &str, ev: &eventsub::AlertEvent) -> String {
-    let (user, count, title, message, reward): (&str, Option<u64>, Option<&str>, Option<&str>, Option<&str>) = match ev {
-        eventsub::AlertEvent::Follow { display_name, .. } => (display_name, None, None, None, None),
-        eventsub::AlertEvent::Sub { display_name, .. } => (display_name, None, None, None, None),
-        eventsub::AlertEvent::Raid { display_name, viewers, .. } => (
-            display_name,
-            Some(*viewers),
-            None,
-            None,
-            None,
-        ),
-        eventsub::AlertEvent::Cheer { display_name, bits, .. } => (
-            display_name,
-            Some(*bits),
-            None,
-            None,
-            None,
-        ),
-        eventsub::AlertEvent::Trigger { display_name, message, .. } => (
-            display_name,
-            None,
-            None,
-            Some(message.as_str()),
-            None,
-        ),
-        eventsub::AlertEvent::Redeem { display_name, reward, .. } => (
-            display_name,
-            None,
-            None,
-            None,
-            Some(reward.as_str()),
-        ),
-        eventsub::AlertEvent::Ban { display_name, .. } => (display_name, None, None, None, None),
-        eventsub::AlertEvent::Unban { display_name, .. } => (display_name, None, None, None, None),
-        eventsub::AlertEvent::Prediction { title, .. } => ("", None, Some(title.as_str()), None, None),
-        eventsub::AlertEvent::Chat { .. } => ("", None, None, None, None),
-    };
-
-    template
-        .replace("{user}", user)
-        .replace("{count}", &count.map(|c| c.to_string()).unwrap_or_default())
-        .replace("{title}", title.unwrap_or_default())
-        .replace("{message}", message.unwrap_or_default())
-        .replace("{reward}", reward.unwrap_or_default())
 }
 
 /// Writes a README into sounds/ and media/ dirs on first run.
