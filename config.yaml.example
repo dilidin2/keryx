@@ -1,0 +1,42 @@
+# Keryx config — copy to ~/.config/keryx/config.yaml and edit.
+# Missing keys fall back to the defaults shown here.
+
+port: 3210
+position: bottom-right        # top-left | top-right | bottom-left | bottom-right | center
+
+sounds:
+  follow: follow.wav
+  sub: sub.wav              # generic; add sub_2000/sub_3000 keys for per-tier
+  raid: raid.wav
+  cheer: cheer.wav
+  ban: ban.wav
+  unban: unban.wav
+  prediction: prediction.wav
+  trigger: trigger.wav
+
+alerts:
+  follow: true
+  subscribe: true
+  raid: true
+  cheer: true
+  moderation: true      # ban/unban
+  predictions: true     # begin/lock/end
+  redemptions: false    # default OFF: overlaps visema/phonema
+
+media:                  # optional per-event custom file in media dir; empty = built-in SVG default
+  follow: ""
+  sub: ""
+
+triggers:
+  - keyword: "pogchamp"
+    sound: trigger.wav
+
+texts:                  # {user} {count} {title} {message} placeholders
+  follow: "{user} just followed!"
+  sub: "{user} just subscribed!"
+  raid: "{user} is raiding with {count} viewers!"
+  cheer: "{user} just cheered {count} bits!"
+  ban: "{user} has been banned!"
+  unban: "{user} has been unbanned!"
+  prediction: "Prediction: {title}"
+  trigger: "{user}: {message}"

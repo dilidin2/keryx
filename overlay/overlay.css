@@ -1,0 +1,101 @@
+/* keryx overlay: hand-drawn doodle style, transparent for OBS Browser Source. */
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* Stage: one alert at a time, centered shape + text line below. */
+#stage {
+  position: fixed;
+  width: min(36vmin, 360px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5vmin;
+  pointer-events: none;
+}
+
+.pos-bottom-right #stage { right: 3vmin;  bottom: 3vmin; }
+.pos-bottom-left  #stage { left:  3vmin;  bottom: 3vmin; }
+.pos-top-right    #stage { right: 3vmin;  top: 3vmin; }
+.pos-top-left     #stage { left:  3vmin;  top: 3vmin; }
+.pos-center       #stage { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
+#shape { width: 72%; }
+#shape svg,
+#shape img,
+#shape video {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+#text {
+  max-width: 100%;
+  text-align: center;
+  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(14px, 3.4vmin, 30px);
+  line-height: 1.25;
+  color: #fff;
+  text-shadow:
+    2px 0 0 #1b1b22, -2px 0 0 #1b1b22, 0 2px 0 #1b1b22, 0 -2px 0 #1b1b22,
+    1.5px 1.5px 0 #1b1b22, -1.5px 1.5px 0 #1b1b22, 1.5px -1.5px 0 #1b1b22, -1.5px -1.5px 0 #1b1b22,
+    0 3px 6px rgba(0, 0, 0, 0.45);
+}
+#text .user { color: var(--accent, #ffd21f); }
+
+/* Prediction outcomes: doodle chips under the title. */
+.pred-outcomes { margin-top: 0.8vmin; display: flex; flex-direction: column; gap: 0.6vmin; }
+.pred-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8vmin;
+  background: rgba(27, 27, 34, 0.75);
+  border: 2px solid #1b1b22;
+  border-radius: 1.2vmin;
+  padding: 0.4vmin 1.2vmin;
+  font-size: clamp(11px, 2.6vmin, 22px);
+}
+.pred-dot { width: 1.6vmin; height: 1.6vmin; min-width: 10px; min-height: 10px; border-radius: 50%; border: 2px solid #1b1b22; }
+.pred-row .users { margin-left: auto; opacity: 0.85; }
+
+/* Sparkle accents inside the SVGs. */
+#shape .sp  { transform-box: fill-box; transform-origin: center; }
+#stage.show .sp  { animation: sparkle 0.9s ease-out both; }
+#stage.show .sp2 { animation-delay: 0.15s; }
+#stage.show .sp3 { animation-delay: 0.3s; }
+
+/* Motion: pop-in with overshoot, wobble while held, exit scale/fade. */
+#stage.show #shape { animation: pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+                             wobble 1.1s ease-in-out 0.6s infinite alternate; }
+#stage.show #text  { animation: textin 0.4s ease-out 0.3s both; }
+#stage.hide #shape { animation: exitout 0.4s ease-in both; }
+#stage.hide #text  { animation: exitout 0.4s ease-in both; }
+
+@keyframes pop {
+  0%   { transform: scale(0) rotate(-8deg); opacity: 0; }
+  55%  { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  75%  { transform: scale(0.94) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes wobble {
+  from { transform: rotate(-2.5deg); }
+  to   { transform: rotate(2.5deg); }
+}
+@keyframes sparkle {
+  0%   { transform: scale(0) rotate(-30deg); opacity: 0; }
+  40%  { transform: scale(1.25) rotate(10deg); opacity: 1; }
+  100% { transform: scale(0.5) rotate(25deg); opacity: 0; }
+}
+@keyframes textin {
+  from { transform: translateY(10px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes exitout {
+  to { transform: scale(0.5); opacity: 0; }
+}
