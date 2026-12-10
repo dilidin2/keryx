@@ -11,6 +11,7 @@ use keryx_core::{auth, config, eventsub, helix, overlay, paths};
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt().init();
+    tracing::info!("keryx v{}", env!("CARGO_PKG_VERSION"));
 
     let paths = paths::KeryxPaths::init();
     let cfg = config::KeryxConfig::load(&paths.config_file());

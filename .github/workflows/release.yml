@@ -1,0 +1,24 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: build
+        run: cargo build --release --bin keryx
+      - name: package
+        run: |
+          cp target/release/keryx keryx-linux-x86_64
+          sha256sum keryx-linux-x86_64 > keryx-linux-x86_64.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            keryx-linux-x86_64
+            keryx-linux-x86_64.sha256

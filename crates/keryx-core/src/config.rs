@@ -122,10 +122,27 @@ impl KeryxConfig {
     /// Loads config.yaml from `path`; missing file or parse error falls back
     /// to defaults (bot must always start).
     pub fn load(path: &Path) -> Self {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_yaml::from_str::<KeryxConfig>(&s).ok())
-            .unwrap_or_default()
+        if path.exists() {
+            if let Ok(raw) = std::fs::read_to_string(path) {
+                if let Ok(cfg) = serde_yaml::from_str::<KeryxConfig>(&raw) {
+                    return cfg;
+                }
+            }
+            tracing::warn!("config.yaml unparseable, using defaults");
+            return Self::default();
+        }
+        // First run: seed the default config so it exists and is editable.
+        let cfg = Self::default();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(yaml) = serde_yaml::to_string(&cfg) {
+            match std::fs::write(path, yaml) {
+                Ok(()) => tracing::info!("seeded default config.yaml"),
+                Err(e) => tracing::warn!("cannot seed config.yaml: {e}"),
+            }
+        }
+        cfg
     }
 
     /// Sound file for an event. Sub alerts pick the per-tier key when present
