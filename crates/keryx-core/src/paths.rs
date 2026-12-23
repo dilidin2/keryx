@@ -90,6 +90,12 @@ impl KeryxPaths {
     pub fn log_file(&self) -> PathBuf {
         self.state_dir.join("keryx.log")
     }
+
+    /// `~/.local/state/keryx/eventsub_own.json` — the subscriptions this
+    /// process created, so the next run can free them.
+    pub fn eventsub_own(&self) -> PathBuf {
+        self.state_dir.join("eventsub_own.json")
+    }
 }
 
 #[cfg(test)]

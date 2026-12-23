@@ -155,4 +155,20 @@ impl Helix {
             .to_string();
         Ok(id)
     }
+
+    /// Deletes one subscription by id (`DELETE /helix/eventsub/subscriptions?id=...`).
+    ///
+    /// Only ever called with an id this process recorded as its own. Deleting
+    /// a subscription that merely looks abandoned cuts the live feed of every
+    /// other bot listening to the same channel, and every websocket subscription
+    /// holds a slot in the transport budget the whole app shares.
+    pub async fn delete_eventsub_subscription(&self, id: &str) -> Result<(), String> {
+        self.call(
+            reqwest::Method::DELETE,
+            &format!("/eventsub/subscriptions?id={id}"),
+            None,
+        )
+        .await?;
+        Ok(())
+    }
 }

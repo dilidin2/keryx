@@ -6,4 +6,5 @@ pub mod config;
 pub mod eventsub;
 pub mod helix;
 pub mod overlay;
+pub mod own_subscriptions;
 pub mod paths;

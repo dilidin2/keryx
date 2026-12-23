@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use keryx_core::{auth, config, eventsub, helix, overlay, paths};
+use keryx_core::{auth, config, eventsub, helix, overlay, own_subscriptions, paths};
 
 #[tokio::main]
 async fn main() {
@@ -61,19 +61,32 @@ async fn main() {
     });
 
     // EventSub loop with reconnect + backoff.
-    let mut backoff = 2u64;
+    let mut backoff = 0u64;
+    let mut own = own_subscriptions::OwnSubscriptions::load(paths.eventsub_own());
+
+    // Free what a previous run left behind. keryx used to abandon every
+    // subscription it created, and each websocket subscription holds a slot in
+    // a budget the whole app shares, so the leftovers eventually starved every
+    // bot on this client id.
+    for id in own.take() {
+        match hx.delete_eventsub_subscription(&id).await {
+            Ok(()) => tracing::info!("freed subscription left by a previous run ({id})"),
+            Err(e) => tracing::warn!("could not free subscription {id}: {e}"),
+        }
+    }
+
     loop {
         let mut conn = match eventsub::EventSub::connect().await {
             Ok(c) => c,
             Err(e) => {
                 tracing::error!("EventSub connect failed: {e}");
-                tokio::time::sleep(std::time::Duration::from_secs(backoff)).await;
+                tokio::time::sleep(std::time::Duration::from_secs(backoff.max(2))).await;
                 backoff = (backoff * 2).min(60);
                 continue;
             }
         };
-        backoff = 2;
-        subscribe_all(&hx, &conn, &cfg, &me.id).await;
+
+        let subscribed = subscribe_all(&hx, &conn, &cfg, &me.id, &mut own).await;
 
         loop {
             tokio::select! {
@@ -87,7 +100,22 @@ async fn main() {
                 }
             }
         }
-        tracing::warn!("EventSub disconnected, reconnecting");
+
+        // A session with no subscription is dropped by Twitch after about 15
+        // seconds. Reconnecting at once turns a single 429 into ten failed
+        // creates every 15 seconds, forever, which is how this used to melt
+        // down. Only a session that actually holds subscriptions resets the
+        // backoff.
+        if subscribed == 0 {
+            backoff = if backoff == 0 { 5 } else { (backoff * 2).min(60) };
+            tracing::warn!(
+                "no subscription succeeded; waiting {backoff}s before reconnecting"
+            );
+            tokio::time::sleep(std::time::Duration::from_secs(backoff)).await;
+        } else {
+            backoff = 0;
+            tracing::warn!("EventSub disconnected, reconnecting");
+        }
     }
 }
 
@@ -96,7 +124,13 @@ async fn shutdown() {
 }
 
 /// Subscribes to every enabled event type, bound to the current session.
-async fn subscribe_all(hx: &helix::Helix, conn: &eventsub::EventSub, cfg: &config::KeryxConfig, broadcaster_id: &str) {
+async fn subscribe_all(
+    hx: &helix::Helix,
+    conn: &eventsub::EventSub,
+    cfg: &config::KeryxConfig,
+    broadcaster_id: &str,
+    own: &mut own_subscriptions::OwnSubscriptions,
+) -> usize {
     let b = serde_json::json!(broadcaster_id);
     let subs: Vec<(&str, &str, serde_json::Value, bool)> = vec![
         (
@@ -167,6 +201,7 @@ async fn subscribe_all(hx: &helix::Helix, conn: &eventsub::EventSub, cfg: &confi
         ),
     ];
 
+    let mut ok = 0usize;
     for (event_type, version, condition, enabled) in subs {
         if !enabled {
             continue;
@@ -175,10 +210,19 @@ async fn subscribe_all(hx: &helix::Helix, conn: &eventsub::EventSub, cfg: &confi
             .create_eventsub_websocket_subscription(event_type, version, &condition, conn.session_id())
             .await
         {
-            Ok(id) => tracing::info!("subscribed {event_type} (sub_id={id})"),
+            Ok(id) => {
+                tracing::info!("subscribed {event_type} (sub_id={id})");
+                // A reconnect mints a fresh id per event: free the previous one
+                // for this event, or every session spends another slot.
+                if let Some(old) = own.put(event_type, id) {
+                    let _ = hx.delete_eventsub_subscription(&old).await;
+                }
+                ok += 1;
+            }
             Err(e) => tracing::error!("failed to subscribe {event_type}: {e}"),
         }
     }
+    ok
 }
 
 /// Parses a notification, applies config (toggles, sounds, texts, media,
