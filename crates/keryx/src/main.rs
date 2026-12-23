@@ -107,10 +107,12 @@ async fn main() {
         // down. Only a session that actually holds subscriptions resets the
         // backoff.
         if subscribed == 0 {
-            backoff = if backoff == 0 { 5 } else { (backoff * 2).min(60) };
-            tracing::warn!(
-                "no subscription succeeded; waiting {backoff}s before reconnecting"
-            );
+            backoff = if backoff == 0 {
+                5
+            } else {
+                (backoff * 2).min(60)
+            };
+            tracing::warn!("no subscription succeeded; waiting {backoff}s before reconnecting");
             tokio::time::sleep(std::time::Duration::from_secs(backoff)).await;
         } else {
             backoff = 0;
@@ -207,7 +209,12 @@ async fn subscribe_all(
             continue;
         }
         match hx
-            .create_eventsub_websocket_subscription(event_type, version, &condition, conn.session_id())
+            .create_eventsub_websocket_subscription(
+                event_type,
+                version,
+                &condition,
+                conn.session_id(),
+            )
             .await
         {
             Ok(id) => {
@@ -232,11 +239,9 @@ async fn handle_notification(
     cfg: &config::KeryxConfig,
     manager: &Arc<overlay::WsManager>,
 ) {
-    let Some(ev) = eventsub::parse_notification(
-        &n.subscription_type,
-        &n.event,
-        n.message_ts.as_deref(),
-    ) else {
+    let Some(ev) =
+        eventsub::parse_notification(&n.subscription_type, &n.event, n.message_ts.as_deref())
+    else {
         return;
     };
 
@@ -305,10 +310,7 @@ async fn handle_notification(
     if let Some(sound) = sound {
         payload["sound"] = serde_json::json!(sound);
     }
-    payload["text"] = serde_json::json!(eventsub::render_text(
-        cfg.text_for(&key),
-        &ev,
-    ));
+    payload["text"] = serde_json::json!(eventsub::render_text(cfg.text_for(&key), &ev,));
     if let Some(media) = cfg.media_for(&key) {
         payload["media"] = serde_json::json!(media);
     }

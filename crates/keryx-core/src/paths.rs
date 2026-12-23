@@ -41,7 +41,12 @@ impl KeryxPaths {
     }
 
     /// Pure resolution logic, separated from env reading for testability.
-    fn resolve(home: &str, xdg_config: Option<&str>, xdg_data: Option<&str>, xdg_state: Option<&str>) -> Self {
+    fn resolve(
+        home: &str,
+        xdg_config: Option<&str>,
+        xdg_data: Option<&str>,
+        xdg_state: Option<&str>,
+    ) -> Self {
         let config_dir = xdg_config
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(home).join(".config"))

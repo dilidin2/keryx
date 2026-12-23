@@ -63,7 +63,10 @@ mod tests {
         seed_sounds(&tmp);
 
         // user file untouched
-        assert_eq!(std::fs::read(&user_file).ok().as_deref(), Some(&b"user custom content"[..]));
+        assert_eq!(
+            std::fs::read(&user_file).ok().as_deref(),
+            Some(&b"user custom content"[..])
+        );
         // others seeded
         assert!(tmp.join("sub.wav").exists());
 

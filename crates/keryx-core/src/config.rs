@@ -98,7 +98,10 @@ impl Default for KeryxConfig {
         let mut texts = BTreeMap::new();
         texts.insert("follow".into(), "{user} just followed!".into());
         texts.insert("sub".into(), "{user} just subscribed!".into());
-        texts.insert("raid".into(), "{user} is raiding with {count} viewers!".into());
+        texts.insert(
+            "raid".into(),
+            "{user} is raiding with {count} viewers!".into(),
+        );
         texts.insert("cheer".into(), "{user} just cheered {count} bits!".into());
         texts.insert("ban".into(), "{user} has been banned!".into());
         texts.insert("unban".into(), "{user} has been unbanned!".into());
@@ -161,7 +164,10 @@ impl KeryxConfig {
 
     /// Custom media file for an event, if configured.
     pub fn media_for(&self, event: &str) -> Option<&str> {
-        self.media.get(event).map(|s| s.as_str()).filter(|s| !s.is_empty())
+        self.media
+            .get(event)
+            .map(|s| s.as_str())
+            .filter(|s| !s.is_empty())
     }
 
     /// Text template for an event.
@@ -205,7 +211,10 @@ mod tests {
         assert_eq!(c.port, 4000);
         assert!(!c.alerts.follow);
         assert!(c.alerts.raid);
-        assert_eq!(c.text_for("raid"), "{user} is raiding with {count} viewers!");
+        assert_eq!(
+            c.text_for("raid"),
+            "{user} is raiding with {count} viewers!"
+        );
     }
 
     #[test]

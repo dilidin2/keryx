@@ -243,11 +243,7 @@ pub fn router(
 
 /// Broadcasts a synthetic alert for the given kind (debug endpoint, CORS-open
 /// so the argus webview can call it).
-async fn test_alert(
-    kind: &str,
-    manager: &Arc<WsManager>,
-    cfg: &KeryxConfig,
-) -> Response {
+async fn test_alert(kind: &str, manager: &Arc<WsManager>, cfg: &KeryxConfig) -> Response {
     use axum::http::header;
     let cors = (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
     let Some(ev) = eventsub::fake_event(kind) else {

@@ -123,7 +123,9 @@ pub enum AlertEvent {
 // ---------------------------------------------------------------------------
 
 fn s<'a>(v: &'a serde_json::Value, key: &str) -> Option<&'a str> {
-    v.get(key).and_then(|x| x.as_str()).filter(|s| !s.is_empty())
+    v.get(key)
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
 }
 
 /// First non-empty string among the given (value, path) pairs, where path is
@@ -142,7 +144,10 @@ fn first_str(v: &serde_json::Value, keys: &[&str]) -> Option<String> {
             for part in k.split('.') {
                 cur = cur.get(part)?;
             }
-            hit = cur.as_str().filter(|s| !s.is_empty()).map(|s| s.to_string());
+            hit = cur
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string());
             if hit.is_some() {
                 return hit;
             }
@@ -189,7 +194,10 @@ fn outcomes_of(event: &serde_json::Value) -> Vec<Outcome> {
                     title: s(o, "title").unwrap_or_default().to_string(),
                     color: s(o, "color").unwrap_or("blue").to_string(),
                     users: o.get("users").and_then(|u| u.as_u64()).unwrap_or(0),
-                    channel_points: o.get("channel_points").and_then(|u| u.as_u64()).unwrap_or(0),
+                    channel_points: o
+                        .get("channel_points")
+                        .and_then(|u| u.as_u64())
+                        .unwrap_or(0),
                 })
                 .collect()
         })
@@ -211,10 +219,7 @@ pub fn parse_notification(
         }),
         "channel.subscribe" => Some(AlertEvent::Sub {
             user: first_str(event, &["user.login", "user_login", "user_name"])?,
-            display_name: first_str(
-                event,
-                &["user.display_name", "user_name", "user.login"],
-            )?,
+            display_name: first_str(event, &["user.display_name", "user_name", "user.login"])?,
             tier: tier_of(event),
             is_gift: event
                 .get("subscription")
@@ -538,37 +543,33 @@ pub fn fake_event(kind: &str) -> Option<AlertEvent> {
 
 /// Fills {user}/{count}/{title}/{message}/{reward} placeholders in a text template.
 pub fn render_text(template: &str, ev: &AlertEvent) -> String {
-    let (user, count, title, message, reward): (&str, Option<u64>, Option<&str>, Option<&str>, Option<&str>) = match ev {
+    let (user, count, title, message, reward): (
+        &str,
+        Option<u64>,
+        Option<&str>,
+        Option<&str>,
+        Option<&str>,
+    ) = match ev {
         AlertEvent::Follow { display_name, .. } => (display_name, None, None, None, None),
         AlertEvent::Sub { display_name, .. } => (display_name, None, None, None, None),
-        AlertEvent::Raid { display_name, viewers, .. } => (
+        AlertEvent::Raid {
             display_name,
-            Some(*viewers),
-            None,
-            None,
-            None,
-        ),
-        AlertEvent::Cheer { display_name, bits, .. } => (
+            viewers,
+            ..
+        } => (display_name, Some(*viewers), None, None, None),
+        AlertEvent::Cheer {
+            display_name, bits, ..
+        } => (display_name, Some(*bits), None, None, None),
+        AlertEvent::Trigger {
             display_name,
-            Some(*bits),
-            None,
-            None,
-            None,
-        ),
-        AlertEvent::Trigger { display_name, message, .. } => (
+            message,
+            ..
+        } => (display_name, None, None, Some(message.as_str()), None),
+        AlertEvent::Redeem {
             display_name,
-            None,
-            None,
-            Some(message.as_str()),
-            None,
-        ),
-        AlertEvent::Redeem { display_name, reward, .. } => (
-            display_name,
-            None,
-            None,
-            None,
-            Some(reward.as_str()),
-        ),
+            reward,
+            ..
+        } => (display_name, None, None, None, Some(reward.as_str())),
         AlertEvent::Ban { display_name, .. } => (display_name, None, None, None, None),
         AlertEvent::Unban { display_name, .. } => (display_name, None, None, None, None),
         AlertEvent::Prediction { title, .. } => ("", None, Some(title.as_str()), None, None),
@@ -595,7 +596,11 @@ mod tests {
             "followed_at": "2026-12-12T10:00:00Z"
         });
         match parse_notification("channel.follow", &e, None) {
-            Some(AlertEvent::Follow { user, display_name, ts }) => {
+            Some(AlertEvent::Follow {
+                user,
+                display_name,
+                ts,
+            }) => {
                 assert_eq!(user, "viewer");
                 assert_eq!(display_name, "Viewer");
                 assert!(ts > 0);
@@ -635,7 +640,14 @@ mod tests {
     fn parses_cheer_anonymous() {
         let e = serde_json::json!({"is_anonymous": true, "bits": 500, "message": "gl hf"});
         match parse_notification("channel.cheer", &e, None) {
-            Some(AlertEvent::Cheer { user, display_name, bits, is_anonymous, message, .. }) => {
+            Some(AlertEvent::Cheer {
+                user,
+                display_name,
+                bits,
+                is_anonymous,
+                message,
+                ..
+            }) => {
                 assert!(is_anonymous);
                 assert_eq!(user, "anonymous");
                 assert_eq!(display_name, "Anonymous");
@@ -655,7 +667,14 @@ mod tests {
             "ends_at": "2026-12-12T10:10:00Z", "is_permanent": false
         });
         match parse_notification("channel.ban", &e, None) {
-            Some(AlertEvent::Ban { user, moderator, reason, is_permanent, ends_at, .. }) => {
+            Some(AlertEvent::Ban {
+                user,
+                moderator,
+                reason,
+                is_permanent,
+                ends_at,
+                ..
+            }) => {
                 assert_eq!(user, "troller");
                 assert_eq!(moderator, "mod1");
                 assert_eq!(reason, "spam");
@@ -677,7 +696,13 @@ mod tests {
             ]
         });
         match parse_notification("channel.prediction.end", &e, None) {
-            Some(AlertEvent::Prediction { phase, title, winning_outcome_id, outcomes, .. }) => {
+            Some(AlertEvent::Prediction {
+                phase,
+                title,
+                winning_outcome_id,
+                outcomes,
+                ..
+            }) => {
                 assert_eq!(phase, "end");
                 assert_eq!(title, "Will we win?");
                 assert_eq!(winning_outcome_id.as_deref(), Some("o2"));
@@ -705,7 +730,9 @@ mod tests {
 
     #[test]
     fn unknown_type_is_none() {
-        assert!(parse_notification("channel.hype_train.begin", &serde_json::json!({}), None).is_none());
+        assert!(
+            parse_notification("channel.hype_train.begin", &serde_json::json!({}), None).is_none()
+        );
     }
 
     #[test]
@@ -716,7 +743,12 @@ mod tests {
         });
         match parse_notification("channel.follow", &e, Some("2026-12-12T10:00:00Z")) {
             Some(AlertEvent::Follow { ts, .. }) => {
-                assert_eq!(ts, chrono::DateTime::parse_from_rfc3339("2026-12-12T10:00:00Z").unwrap().timestamp());
+                assert_eq!(
+                    ts,
+                    chrono::DateTime::parse_from_rfc3339("2026-12-12T10:00:00Z")
+                        .unwrap()
+                        .timestamp()
+                );
             }
             other => panic!("expected Follow, got {other:?}"),
         }

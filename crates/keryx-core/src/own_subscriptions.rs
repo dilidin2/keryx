@@ -95,7 +95,10 @@ mod tests {
         store.put("channel.raid", "r1".into());
 
         // Same event again: the old id comes back so the caller can free it.
-        assert_eq!(store.put("channel.follow", "f2".into()), Some("f1".to_string()));
+        assert_eq!(
+            store.put("channel.follow", "f2".into()),
+            Some("f1".to_string())
+        );
 
         let reloaded = OwnSubscriptions::load(store.path.clone());
         assert_eq!(reloaded.by_event.len(), 2);
@@ -113,7 +116,9 @@ mod tests {
         let mut ids = store.take();
         ids.sort();
         assert_eq!(ids, vec!["f1".to_string(), "r1".to_string()]);
-        assert!(OwnSubscriptions::load(store.path.clone()).by_event.is_empty());
+        assert!(OwnSubscriptions::load(store.path.clone())
+            .by_event
+            .is_empty());
         let _ = std::fs::remove_file(store.path);
     }
 
